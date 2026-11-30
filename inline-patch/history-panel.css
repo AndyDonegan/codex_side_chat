@@ -1,0 +1,127 @@
+body:has(> #project-history-rail) {display:flex; flex-direction:row; overflow:hidden}
+body:has(> #project-history-rail) > #root {flex:1 1 0; min-width:0; position:relative; isolation:isolate; transform:translateZ(0)}
+#project-history-rail {box-sizing:border-box; flex:0 0 28px; min-width:0; height:100%; overflow:hidden; display:flex; flex-direction:column; color:var(--vscode-sideBar-foreground); background:var(--vscode-sideBar-background); border-right:1px solid var(--vscode-panel-border)}
+#project-history-rail.open {flex-basis:clamp(140px,25%,250px)}
+#project-history-rail button,#project-history-rail a {display:block; text-align:left; font:inherit; color:inherit; background:transparent; border:0; cursor:pointer; padding:4px 8px}
+#project-history-rail > button {font-size:17px; align-self:flex-start}
+#project-history-list {flex:1 1 0;min-height:0;overflow:auto; font:var(--vscode-font-size) var(--vscode-font-family)}
+#project-history-list[hidden] {display:none}
+#project-history-list section {margin-bottom:12px}
+#project-history-list strong,#project-history-list a {display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+#project-history-list strong {padding:4px 8px; font-weight:600}
+#project-history-list a,#project-history-list button {padding-left:16px; text-decoration:none}
+#project-history-rail :is(a,button):hover {background:var(--vscode-list-hoverBackground)}
+#project-history-rail {position:relative}
+#project-history-rail.open {flex-basis:min(var(--history-width,clamp(140px,25%,250px)),max(80px,calc(100% - 150px)))}
+#project-history-rail header {display:flex;align-items:center;min-height:22px;gap:3px;white-space:nowrap;padding-right:5px}
+#project-history-rail header :is(button,a) {padding:4px}
+#project-history-rail header span {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#project-history-rail:not(.open) :is(header span,header a,.history-divider) {display:none}
+#project-history-list section {margin:0}
+#project-history-list > section + section {margin-top:5px}
+#project-history-list .project-row {display:flex;align-items:center;gap:4px;width:100%;height:22px;padding:0 4px;white-space:nowrap;overflow:hidden}
+#project-history-list .project-row::before {content:'⌄';flex:none}
+#project-history-list .project-row[aria-expanded=false]::before {content:'›'}
+#project-history-list .history-project-name {
+    font-weight:700;
+    color:color-mix(in srgb,var(--history-project-name-colour,currentColor) var(--history-project-name-tint,100%),currentColor)
+}
+body:is(.vscode-light,.vscode-high-contrast-light) #project-history-rail {--history-project-name-tint:34%}
+#project-history-list .history-project-name::before {content:'🗀';margin-right:4px;color:var(--history-colour);font-weight:400}
+#project-history-list small {color:var(--vscode-descriptionForeground);overflow:hidden;text-overflow:ellipsis}
+#project-history-list a,#project-history-list section div button {box-sizing:border-box;height:22px;padding:0 4px 0 28px;line-height:22px}
+#project-history-list .history-chat-row {display:flex;align-items:center;height:22px;padding-left:27px;gap:5px}
+#project-history-list .history-chat-row input {appearance:auto;flex:none;width:13px;height:13px;margin:0;cursor:pointer;accent-color:var(--vscode-focusBorder)}
+#project-history-list .history-chat-row a {flex:1;min-width:0;padding:0 4px 0 0}
+#project-history-list [hidden] {display:none}
+#project-history-rail .history-divider {position:absolute;right:0;top:0;bottom:0;width:5px;cursor:col-resize;touch-action:none;z-index:2}
+#project-history-rail .history-divider:is(:hover,:focus-visible,:active) {background:var(--vscode-sash-hoverBorder)}
+body > .history-row-menu {position:fixed;z-index:2147483647;max-width:100vw;padding:6px 8px;border:1px solid #aaa;border-radius:3px;background:#292929;color:#fff;opacity:1;font:var(--vscode-font-size) var(--vscode-font-family);text-decoration:none;box-shadow:0 3px 12px #0009}
+body.vscode-light > .history-row-menu,body.vscode-high-contrast-light > .history-row-menu {background:#fff;color:#151515;border-color:#555}
+.history-row-menu a:is(:hover,:focus-visible) {outline:2px solid var(--vscode-focusBorder,#73bcff);outline-offset:-2px}
+#project-history-rail:not(.open) :is(.project-history-filters,header button:not(:first-child)),#project-history-rail .project-history-filters[hidden] {display:none}
+#project-history-rail .history-filter-button[aria-expanded="true"],
+.project-history-filters {
+    background:color-mix(in srgb,var(--vscode-sideBar-background,#252526) 87%,var(--vscode-foreground,#ccc));
+    border-radius:4px
+}
+.project-history-filters {
+    display:grid;gap:5px;min-width:0;margin:3px 5px 6px;padding:8px;
+    color:var(--vscode-foreground);
+    border:1px solid var(--vscode-contrastBorder,var(--vscode-widget-border,GrayText));border-radius:4px
+}
+#project-history-settings {min-height:0;overflow:auto}
+.project-history-filters .history-sort-field {position:relative;min-width:0}
+.project-history-filters .history-sort-field::after {
+    content:'';position:absolute;right:9px;top:50%;width:6px;height:6px;
+    border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-70%) rotate(45deg);pointer-events:none
+}
+.project-history-filters select {
+    appearance:none;box-sizing:border-box;width:100%;min-width:0;min-height:26px;padding:2px 23px 2px 6px;
+    font:inherit;cursor:pointer;text-overflow:ellipsis;color:var(--vscode-dropdown-foreground,FieldText);
+    background:var(--vscode-dropdown-background,Field);border:1px solid var(--vscode-contrastBorder,GrayText);border-radius:3px
+}
+.project-history-filters select:focus-visible {outline:2px solid var(--vscode-focusBorder,Highlight);outline-offset:1px}
+.project-history-filters label:has(input) {display:flex;align-items:baseline;gap:5px;margin-top:3px;cursor:pointer}
+.project-history-filters input {appearance:auto;flex:none}
+#project-history-list .history-project-bar {display:flex;align-items:center}
+#project-history-list .history-project-bar .project-row {flex:1;min-width:0}
+#project-history-list .history-project-bar .history-new-chat {flex:none;padding:0 6px;font-size:16px}
+#project-history-list .project-row[draggable=true] {cursor:grab}
+
+.history-colour-field {display:grid;gap:4px;font:var(--vscode-font-size) var(--vscode-font-family)}
+#project-history-rail .history-colour-trigger {display:flex;align-items:center;gap:7px}
+.history-colour-trigger::before {content:'';width:12px;height:12px;flex:none;background:var(--setting-colour);border:1px solid GrayText;border-radius:3px}
+.history-colour-trigger[aria-expanded=true] {font-weight:bold}
+#history-settings-colour-editor:empty {display:none}
+.history-reset-colour {background:transparent;color:inherit;border:0;padding:4px;text-align:left;font:inherit;cursor:pointer}
+.history-reset-colour:disabled {color:var(--vscode-disabledForeground,#888);cursor:default}
+.history-reset-colour:not(:disabled):hover {background:var(--vscode-list-hoverBackground)}
+#project-history-list .history-chat-age {flex:none;padding-right:5px;font-variant-numeric:tabular-nums}
+.history-row-menu a {display:block;margin-top:4px;padding:4px;color:inherit;text-decoration:none}
+#project-history-list .history-chat-row a::before {
+    content:'';display:inline-block;width:6px;height:6px;margin-right:5px;
+    border-radius:50%;background:var(--history-colour);vertical-align:middle;
+    opacity:var(--history-opacity,1)
+}
+#project-history-usage {
+    flex:none;min-width:0;padding:6px 8px;border-top:1px solid var(--vscode-panel-border);
+    font:var(--vscode-font-size) var(--vscode-font-family)
+}
+#project-history-usage[hidden] {display:none}
+#project-history-usage > div {margin-top:2px}
+#project-history-usage > div > div {display:flex;flex-wrap:wrap;column-gap:8px}
+#project-history-usage time {color:var(--vscode-descriptionForeground)}
+
+.history-chat-preview {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;font-size:11px;text-align:center}
+.history-chat-preview span::before {display:block;height:16px;margin-bottom:2px;border-radius:2px;content:'';background:var(--history-colour);opacity:var(--history-opacity,1)}
+#history-settings-colour-editor,body > .history-row-menu:has(.history-picker) {
+    box-sizing:border-box;width:min(650px,calc(100vw - 16px));max-height:calc(100vh - 16px);
+    overflow:auto;padding:0;border:1px solid var(--vscode-widget-border,var(--vscode-focusBorder,#737982));border-radius:7px;
+    background:var(--vscode-editorWidget-background,Canvas);color:var(--vscode-editorWidget-foreground,CanvasText);
+    box-shadow:0 3px 12px var(--vscode-widget-shadow,#0003);
+    font:14px var(--vscode-font-family,sans-serif)
+}
+#history-settings-colour-editor {position:fixed;inset:auto;margin:0}
+#history-settings-colour-editor::backdrop {background:transparent}
+.history-picker {--picked:#fff;--hue:red;background:inherit;color:inherit;padding-bottom:10px}
+.history-picker header {display:flex;align-items:center;justify-content:space-between;padding:7px 12px;font-size:14px;border-bottom:1px solid var(--vscode-widget-border,GrayText)}
+.history-picker header strong {font-weight:500}
+.history-picker button {color:inherit;background:transparent;border:0;cursor:pointer;font-size:22px}
+.history-picker .colour-plane {display:grid;grid-template-columns:31.25% 1fr;height:clamp(90px,25vh,180px)}
+.history-picker .current-colour {background:var(--picked)}
+.history-picker .colour-field {position:relative;overflow:hidden;cursor:crosshair;touch-action:none;
+    background:linear-gradient(to top,#000,transparent),linear-gradient(to right,white,transparent),var(--hue)}
+.history-picker .colour-field i {position:absolute;pointer-events:none;width:18px;height:18px;box-sizing:border-box;border:2px solid white;
+    box-shadow:0 0 1px 1px #0006;border-radius:50%;left:var(--x);top:var(--y);transform:translate(-50%,-50%)}
+.history-picker .colour-hue {display:block;appearance:none;width:90%;height:8px;margin:22px auto;border-radius:5px;
+    background:linear-gradient(to right,red,yellow,lime,cyan,blue,magenta,red);cursor:pointer}
+.history-picker .colour-hue::-webkit-slider-thumb {appearance:none;width:23px;height:23px;border:2px solid white;
+    border-radius:50%;background:var(--hue);box-shadow:0 0 1px 1px #0003}
+.history-picker fieldset {position:relative;text-align:center;border:1px solid var(--vscode-input-border,GrayText);border-radius:5px;margin:0 16px;padding:0 32px 6px;min-width:0}
+.history-picker legend {padding:0 5px;font:12px sans-serif}
+.history-picker .hex-value {box-sizing:border-box;width:100%;text-align:center;color:var(--vscode-input-foreground,CanvasText);background:var(--vscode-input-background,Canvas);border:none;font:14px monospace}
+.history-picker .hex-value[aria-invalid=true] {outline:2px solid #c43028}
+.history-picker .copy-hex {position:absolute;right:4px;bottom:0}
+.history-picker .history-chat-preview {margin:12px 16px 0;padding:4px;background:var(--vscode-sideBar-background,Canvas);color:var(--vscode-sideBar-foreground,CanvasText)}
+#history-settings-colour-editor > button,.history-picker > .history-reset-colour {margin:4px 16px 8px}

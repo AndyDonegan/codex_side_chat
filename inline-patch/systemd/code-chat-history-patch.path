@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch for VS Code extension updates
+
+[Path]
+PathChanged=%h/.vscode-server/extensions/extensions.json
+
+[Install]
+WantedBy=default.target
