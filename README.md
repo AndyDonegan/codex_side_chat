@@ -2,6 +2,10 @@
 
 ![KAPOW! codex_side_chat in a yellow comic-book burst](docs/images/kapow-banner.webp)
 
+**A working add-on and a feature request for Codex.** I built `codex_side_chat` so anyone can try the full project history feature set on the verified Linux Server setup. I shared it with the Codex team as a practical demo. I’d love to see them build their own simple project history panel into the official VS Code extension so everyone can use it.
+
+If built-in project history would make Codex better for you, please give the request a 👍. [Support the Codex feature request](https://github.com/openai/codex/issues/65260)
+
 **That Codex chat you need? It’s right where you left it.** Find your chats by project, jump back in with a click, and start new work in the right folder. It all happens in a resizable panel inside the Codex sidebar.
 
 An unofficial add-on for the **OpenAI Codex extension in VS Code**. It reads locally indexed, unarchived chats through Codex. Your conversations stay in Codex.
