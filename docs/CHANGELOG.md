@@ -4,6 +4,8 @@ Record the current change set under **Unreleased**. At the next substantive comm
 
 ## Unreleased
 
+- Add platform install and restore guides and launchers for Windows, macOS, Linux Desktop and Linux Server. The shared patcher accepts a custom extensions folder and checks the selected Codex bundle before replacing it. Use Codex's bundled `macos-*` executable directory on macOS.
+- On an isolated copy of Linux x64 Codex `26.1123.92249`, verify apply, reapply, byte-for-byte restore and automatic skip, including the existing Linux Server command. Check desktop target selection and custom paths with renamed Linux bundle copies. Check the bundled executable lookup with simulated platforms. Native Windows, macOS and Linux Desktop checks remain open.
 - Add chats started in the native Codex window after their first message. Read the new thread on the live connection and briefly retry if Codex is still saving it. A fictional host fixture verified grouping, delayed reads, deduplication and title updates. Isolated patch upgrade and restore passed on all three documented Codex builds.
 - Rename the project, checkout, GitHub repository, App Server client and systemd watcher to `codex_side_chat`. The old GitHub URL redirects to the renamed repository and its existing history.
 - Add per-project title colour overrides alongside the existing folder colour overrides. Both options reuse the existing colour picker and reset to their own defaults.

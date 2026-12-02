@@ -4,7 +4,8 @@ Use this table to find the maintained owner before investigating a change. The [
 
 | Subject | Maintained owner | Update when |
 | --- | --- | --- |
-| Public feature overview and installation | [README.md](../README.md) | Requirements, user-facing controls, or install, automatic update and restore commands change. |
+| Public overview and platform selection | [README.md](../README.md) | Supported platforms, install guide links or user-facing controls change. |
+| Installation and restore | [Windows](../install/windows/README.md), [macOS](../install/macos/README.md), [Linux Desktop](../install/linux-desktop/README.md) and [Linux Server](../install/linux-server/README.md) | Requirements, install, restore or automatic reapply commands change. |
 | Panel behaviour and data flow | [Project reference](reference/project-history.md) | Grouping, actions, live status, colour settings, host communication or patch hooks change. |
 | Open work and live checks | [Project work queue](reviews/project-todo.md) | An action, decision or validation step opens, changes or closes. |
 | Change history and completed checks | [Changelog](CHANGELOG.md) | A commit is prepared, completed work is recorded or the previous HEAD moves into dated history. |

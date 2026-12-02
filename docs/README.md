@@ -1,6 +1,6 @@
 # codex_side_chat documentation
 
-Start with the [public README](../README.md) for installation, automatic updates and restore. The [project reference](reference/project-history.md) covers panel behaviour and implementation entry points.
+Start with the [public README](../README.md#install) to choose an install guide. Each platform guide covers install and restore. The Linux Server guide also covers automatic reapply. The [project reference](reference/project-history.md) covers panel behaviour and implementation entry points.
 
 - [Current branch status](branch/current-branch-history.md) records the current Git baseline and compatibility evidence.
 - [Changelog](CHANGELOG.md) records completed changes and their verification.

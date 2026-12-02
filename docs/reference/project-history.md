@@ -2,7 +2,7 @@
 
 ## Panel and project grouping
 
-The history panel lives inside the Codex sidebar on Linux x64 VS Code Server. Use **◧** to toggle it, drag the divider to resize it and use **↻** to refresh. Left-click a project title to expand or collapse its chats. Select a chat to reopen it in Codex. Use **+** beside a project to start a chat with its first message in that project's root. The panel attempts to save a generated title, using a shortened first message if title generation fails.
+The history panel lives inside the Codex sidebar. Use **◧** to toggle it, drag the divider to resize it and use **↻** to refresh. Left-click a project title to expand or collapse its chats. Select a chat to reopen it in Codex. Use **+** beside a project to start a chat with its first message in that project's root. The panel attempts to save a generated title, using a shortened first message if title generation fails.
 
 The panel lists locally indexed, unarchived Codex chats. When a chat started in the Codex window receives its first message, the host reads that thread on the live connection and adds it to the appropriate project. It briefly retries if the thread is still being saved. Git subdirectories and linked worktrees are grouped by the main checkout when Git resolves it. For other absolute paths, grouping falls back to the containing workspace folder or the chat directory. Chat activity comes from the latest turn. The filter and sort controls offer a seven-day age filter and activity, alphabetical or custom project order.
 
@@ -21,4 +21,4 @@ Chat rows provide archive and delete controls. Project controls apply to all lis
 - [`history.js`](../../history.js) starts a local App Server to list chats and read recent turn timestamps. It also groups the chat directories and reads pending question IDs from local session logs.
 - [`inline-patch/host.cjs`](../../inline-patch/host.cjs) bridges VS Code and the webview. It publishes project snapshots, watches usage and thread status, and sends chat actions to the live connection.
 - [`inline-patch/history-panel.js`](../../inline-patch/history-panel.js) renders the panel, manages display settings and sends action routes. [`history-panel.css`](../../inline-patch/history-panel.css) owns the layout and appearance.
-- [`inline-patch/patch.py`](../../inline-patch/patch.py) locates the installed extension, checks its bundle and webview hooks, and installs or restores the patch. The [public README](../../README.md) owns the operator commands.
+- [`inline-patch/patch.py`](../../inline-patch/patch.py) locates the newest non-obsolete Codex installation for the chosen target, checks its bundle and webview hooks, and installs or restores the patch. The [platform guides](../../README.md#install) own the operator commands.

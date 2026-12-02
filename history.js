@@ -79,7 +79,7 @@ function findCodex(extensionPath, configuredPath) {
     }
 
     const machine = { x64: 'x86_64', arm64: 'aarch64' }[process.arch];
-    const platform = { win32: 'windows', darwin: 'darwin', linux: 'linux' }[process.platform];
+    const platform = { win32: 'windows', darwin: 'macos', linux: 'linux' }[process.platform];
     const filename = process.platform === 'win32' ? 'codex.exe' : 'codex';
     if (extensionPath && machine && platform) {
         const bundled = path.join(extensionPath, 'bin', platform + '-' + machine, filename);

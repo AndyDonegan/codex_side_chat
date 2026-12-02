@@ -4,9 +4,9 @@
 
 **That Codex chat you need? It’s right where you left it.** Find your chats by project, jump back in with a click, and start new work in the right folder. It all happens in a resizable panel inside the Codex sidebar.
 
-An unofficial add-on for the **OpenAI Codex extension on Linux x64 VS Code Server**. It reads locally indexed, unarchived chats through Codex. Your conversations stay in Codex.
+An unofficial add-on for the **OpenAI Codex extension in VS Code**. It reads locally indexed, unarchived chats through Codex. Your conversations stay in Codex.
 
-[Install](#install) · [See the controls](#the-controls-at-a-glance) · [Automatic updates](#reapply-the-patch-automatically) · [Restore](#restore-the-original-codex-bundle)
+[Install](#install) · [See the controls](#the-controls-at-a-glance)
 
 [![Project history inside the Codex sidebar with grouped chats, sorting, chat ages and the usage footer](docs/images/project-history-sparkles.png)](docs/images/project-history.png)
 
@@ -32,63 +32,16 @@ Set defaults for folder icons, project titles and chats under **⚙**. Right-cli
 
 ## Install
 
-Run these commands on the **Linux x64 host where VS Code Server runs**. For a remote workspace, use its integrated terminal.
+**✦ Pick your platform.** Clone this repo or choose **Code → Download ZIP** on GitHub and extract it. Each guide has its own install and restore commands.
 
-1. Install the official **OpenAI Codex** extension (`openai.chatgpt`) on that host. Check that `python3`, `node` and `git` are available.
-2. Clone the project and apply the patch.
+| Where you use Codex | Guide | Status |
+| --- | --- | --- |
+| VS Code on Windows | [Windows](install/windows/README.md) | Preview |
+| VS Code on macOS | [macOS](install/macos/README.md) | Preview |
+| VS Code on Linux Desktop | [Linux Desktop](install/linux-desktop/README.md) | Preview |
+| VS Code Server on Linux x64 | [Linux Server](install/linux-server/README.md) | Verified |
 
-   ```sh
-   mkdir -p ~/projects
-   git clone https://github.com/AndyDonegan/codex_side_chat.git ~/projects/codex_side_chat
-   cd ~/projects/codex_side_chat
-   python3 inline-patch/patch.py
-   ```
-
-3. Run **Developer: Reload Window** from the VS Code Command Palette. Open Codex. Use the **◧** button to show or hide the history panel.
-
-The patcher selects the highest installed Linux x64 Codex build that VS Code still considers current under `~/.vscode-server/extensions` and backs up its original bundle. It stops before writing if a required hook is missing or ambiguous.
-
-**Verified builds** · `26.1120.50957` · `26.1123.91003` · `26.1123.92249`
-
-Apply, reapply, restore and automatic skip passed on isolated copies of those builds. Live VS Code checks are recorded in the [changelog](docs/CHANGELOG.md#unreleased).
-
-## Reapply the patch automatically
-
-The optional user-level systemd watcher checks when your user services start and whenever VS Code writes its extension registry. It attempts to patch a new Codex installation and skips one that already has a patch backup. If Codex has already loaded the new build, reload the VS Code window after the watcher runs.
-
-From the project root, run:
-
-```sh
-mkdir -p ~/.config/systemd/user
-install -m 0644 inline-patch/systemd/codex_side_chat-patch.path \
-  inline-patch/systemd/codex_side_chat-patch.service ~/.config/systemd/user/
-systemctl --user daemon-reload
-systemctl --user enable --now codex_side_chat-patch.path codex_side_chat-patch.service
-```
-
-The supplied service expects the checkout at `~/projects/codex_side_chat`. If you cloned it elsewhere, edit `ExecStart` in the service file before installing it. The service looks for Node.js in the default `fnm` location and standard system paths. If needed, add your Node.js directory to its `PATH`.
-
-If you installed the watcher before the project rename, run `systemctl --user disable --now code-chat-history-patch.path code-chat-history-patch.service` before enabling the renamed watcher.
-
-To see when the watcher last ran or why a patch failed, use:
-
-```sh
-journalctl --user -u codex_side_chat-patch.service
-```
-
-## Restore the original Codex bundle
-
-From the project root, restore the original bundle for the selected installation and reload VS Code.
-
-```sh
-python3 inline-patch/patch.py --restore
-```
-
-The watcher respects a manual restore for that version. To turn off automatic patching for future versions, disable the watcher and its startup check:
-
-```sh
-systemctl --user disable --now codex_side_chat-patch.path codex_side_chat-patch.service
-```
+The preview guides include a quick check and a link to share your results. The Linux Server guide also covers optional automatic reapply.
 
 If this puts a long-lost chat back at your fingertips, give the repo a **★**.
 
