@@ -22,3 +22,4 @@ Chat rows provide archive and delete controls. Project controls apply to all lis
 - [`inline-patch/host.cjs`](../../inline-patch/host.cjs) bridges VS Code and the webview. It publishes project snapshots, watches usage and thread status, and sends chat actions to the live connection.
 - [`inline-patch/history-panel.js`](../../inline-patch/history-panel.js) renders the panel, manages display settings and sends action routes. [`history-panel.css`](../../inline-patch/history-panel.css) owns the layout and appearance.
 - [`inline-patch/patch.py`](../../inline-patch/patch.py) locates the newest non-obsolete Codex installation for the chosen target, checks its bundle and webview hooks, and installs or restores the patch. The [platform guides](../../README.md#install) own the operator commands.
+- [`inline-patch/desktop-auto.py`](../../inline-patch/desktop-auto.py) configures the per-user desktop scheduler and captures the last run of the shared patcher's `--auto` mode.

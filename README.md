@@ -41,7 +41,7 @@ Set defaults for folder icons, project titles and chats under **⚙**. Right-cli
 | VS Code on Linux Desktop | [Linux Desktop](install/linux-desktop/README.md) | Preview |
 | VS Code Server on Linux x64 | [Linux Server](install/linux-server/README.md) | Verified |
 
-The preview guides include a quick check and a link to share your results. The Linux Server guide also covers optional automatic reapply.
+**Desktop previews.** We haven’t yet tested install, restore or automatic reapply in VS Code on Windows, macOS or Linux Desktop. If you try one of these guides, we’d love to hear what worked and where you got stuck. [Share your results on GitHub](https://github.com/AndyDonegan/codex_side_chat/issues)
 
 If this puts a long-lost chat back at your fingertips, give the repo a **★**.
 

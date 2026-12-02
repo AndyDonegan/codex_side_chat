@@ -1,4 +1,4 @@
-![KAPOW! codex_side_chat in a yellow comic-book burst](../../docs/images/kapow-banner.webp)
+![KER-CHUNK! Linux Server with Tux perched on a blinking server rack](../../docs/images/linux-server-ker-chunk-banner.webp)
 
 # Linux Server · VS Code Server
 

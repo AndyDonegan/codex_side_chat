@@ -19,6 +19,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--target', choices=targets, default='linux-server',
                     help='VS Code install type (default: linux-server)')
 parser.add_argument('--extensions-dir', type=Path, help='Override the VS Code extensions folder')
+parser.add_argument('--node', type=Path, help='Use an explicit Node.js executable')
 mode = parser.add_mutually_exclusive_group()
 mode.add_argument('--restore', action='store_true')
 mode.add_argument('--auto', action='store_true', help='Patch only an installation without a recorded backup')
@@ -133,8 +134,10 @@ def patch_bundle():
              source.parent/'history.js': extension/'out/project-history/history.cjs'}
     for name in ('history-panel.js', 'history-panel.css'):
         files[source/name] = extension/'webview/project-history'/name
-    node = shutil.which('node')
+    node = shutil.which(str(args.node) if args.node else 'node')
     if not node:
+        if args.node:
+            raise SystemExit(f'Node.js is unavailable at {args.node}. Reconfigure automatic reapply if Node.js moved.')
         raise SystemExit('Node.js is required. Run node --version to check that it is on PATH.')
     with TemporaryDirectory(prefix='project-history-', dir=bundle.parent) as stage:
         temporary = Path(stage) / bundle.name
