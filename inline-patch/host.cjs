@@ -6,6 +6,7 @@ const pending = new WeakSet();
 
 const awaitingIndex = new WeakMap();
 const latestRefresh = new WeakMap();
+const statusViews = new WeakSet();
 
 function publish(webview, vscode, projects, revealProject) {
     snapshots.set(webview, projects);
@@ -67,6 +68,60 @@ exports.watchUsage = function(view, connection) {
     update();
 };
 
+async function readActiveStatuses(request, chatIds) {
+    const loaded = await request('thread/loaded/list', {});
+    if (loaded?.error || !Array.isArray(loaded?.result?.data)) {
+        throw new Error(loaded?.error?.message || 'Could not read live chat status from Codex.');
+    }
+    const ids = loaded.result.data.filter(id => !chatIds || chatIds.has(id));
+    const statuses = await Promise.all(ids.map(async id => {
+        const response = await request('thread/read', { threadId: id, includeTurns: false });
+        const status = response?.result?.thread?.status;
+        if (response?.error || !status?.type) {
+            throw new Error(response?.error?.message || 'Could not read live chat status from Codex.');
+        }
+        return [id, status];
+    }));
+    return statuses.filter(([, status]) => status.type === 'active');
+}
+
+exports.watchStatus = function(view, connection) {
+    if (statusViews.has(view)) return;
+    statusViews.add(view);
+    let disposed = false;
+    let refreshing = false;
+    let notification;
+    const refresh = async () => {
+        if (disposed || refreshing) return;
+        refreshing = true;
+        try {
+            notification?.dispose();
+            notification = connection.registerInternalNotificationHandler(({ method, params }) => {
+                if (method !== 'item/completed' || !params?.threadId) return;
+                const update = history.questionUpdate(params.item);
+                if (update) void view.webview.postMessage({
+                    type: 'local-project-history-question', id: params.threadId, ...update
+                }).then(undefined, () => {});
+            });
+            await view.webview.postMessage({ type: 'local-project-history-status-start' });
+            const statuses = await readActiveStatuses((method, params) => connection.request(method, params))
+                .catch(() => null);
+            if (!disposed) await view.webview.postMessage({ type: 'local-project-history-status', statuses });
+        } finally {
+            refreshing = false;
+        }
+    };
+    const update = () => void refresh().catch(() => {});
+    const visibility = view.onDidChangeVisibility(() => { if (view.visible) update(); });
+    view.onDidDispose(() => {
+        disposed = true;
+        notification?.dispose();
+        visibility.dispose();
+        statusViews.delete(view);
+    });
+    update();
+};
+
 function includeChat(projects, project, chat) {
     const group = projects.find(entry => entry.root === project.root);
     if (group) {
@@ -84,7 +139,8 @@ exports.populate = async function(webview, vscode, extensionPath) {
         const override = vscode.workspace.getConfiguration('chatgpt').inspect('cliExecutable')?.globalValue;
         const binary = history.findCodex(extensionPath, override);
         const folders = (vscode.workspace.workspaceFolders || []).map(folder => folder.uri.fsPath);
-        const groups = await history.groupChats(await history.listChats(binary), folders);
+        const chats = await history.listChats(binary);
+        const groups = await history.groupChats(chats, folders);
         const projects = groups.map(group => ({
             root: group.root,
             description: group.current ? 'Current workspace' : group.root && path.dirname(group.root),
@@ -93,6 +149,7 @@ exports.populate = async function(webview, vscode, extensionPath) {
             chats: group.chats.map(chat => ({
                 id: chat.id,
                 activityAt: chat.activityAt || 0,
+                questionIds: chat.questionIds,
                 cwd: chat.cwd,
                 label: (chat.name?.trim() || chat.preview?.trim() || 'Untitled chat').split(/\r?\n/, 1)[0]
             }))
@@ -114,10 +171,12 @@ exports.populate = async function(webview, vscode, extensionPath) {
     }
 };
 
-exports.confirmDelete = async function(webview, vscode, extensionPath, route, deleteThread) {
-    const match = /^\/project-history-delete\/(chat|project|selected)\/([A-Za-z0-9_,-]+)$/.exec(route);
+exports.confirmChatAction = async function(webview, vscode, extensionPath, route, request) {
+    const match = /^\/project-history-(delete|archive)\/(chat|project|selected)\/([A-Za-z0-9_,-]+)$/.exec(route);
     if (!match || pending.has(webview)) return;
-    const [, kind, encoded] = match;
+    const [, action, kind, encoded] = match;
+    const archive = action === 'archive';
+    if (archive && kind === 'selected') return;
     const ids = new Set(encoded.split(','));
     if (ids.has('') || (kind !== 'selected' && ids.size !== 1)) return;
     const projects = snapshots.get(webview) || [];
@@ -135,26 +194,39 @@ exports.confirmDelete = async function(webview, vscode, extensionPath, route, de
         const project = projects.find(group => group.chats.some(chat => chat.id === encoded));
         if (!project || (kind === 'project' && !project.root)) return;
         selection = kind === 'project' ? project.chats : project.chats.filter(chat => chat.id === encoded);
-        title = kind === 'project' ? 'Delete all ' + selection.length + ' listed chats for this project?' :
+        const count = selection.length + (selection.length === 1 ? ' chat' : ' chats');
+        title = kind === 'project' ? (archive ? 'Archive' : 'Permanently delete') + ' all ' + count + ' in “' + project.name + '”?' :
             'Delete “' + selection[0].label + '”?';
         description = project.root || 'Unknown project';
     }
-    const detail = description + '\n\nThis permanently deletes the selected conversations and any agent threads they spawned.';
+    const effect = archive ?
+        'Codex will archive these conversations and attempt to archive any agent threads they spawned.' :
+        'This permanently deletes the selected conversations and any agent threads they spawned.';
+    const detail = description + '\n\n' + effect;
+    const confirm = archive ? 'Archive all' : 'Delete permanently';
     pending.add(webview);
     try {
-        const answer = await vscode.window.showWarningMessage(title, { modal: true, detail }, 'Delete permanently');
-        if (answer !== 'Delete permanently') return;
-        let removed = 0;
+        if (!archive || kind === 'project') {
+            const answer = await vscode.window.showWarningMessage(title, { modal: true, detail }, confirm);
+            if (answer !== confirm) return;
+        }
+        let completed = 0;
         try {
+            const active = await readActiveStatuses(request, new Set(selection.map(chat => chat.id)));
+            if (active.length) {
+                void vscode.window.showWarningMessage('Wait for the affected chats to finish or answer their pending prompts before continuing.');
+                return;
+            }
             for (const chat of selection) {
-                const reply = await deleteThread(chat.id);
+                const reply = await request('thread/' + action, { threadId: chat.id });
                 if (reply?.error || !reply?.result) throw new Error(reply?.error?.message || 'No confirmation from Codex.');
                 awaitingIndex.get(webview)?.delete(chat.id);
-                removed++;
+                completed++;
             }
         } catch (error) {
-            void vscode.window.showErrorMessage('Codex confirmed ' + removed + ' of ' + selection.length +
-                ' deletions before stopping. ' + error.message);
+            const operation = archive ? ' archives' : ' deletions';
+            void vscode.window.showErrorMessage('Codex confirmed ' + completed + ' of ' + selection.length +
+                operation + ' before stopping. ' + error.message);
         } finally {
             await exports.populate(webview, vscode, extensionPath);
         }
@@ -162,6 +234,27 @@ exports.confirmDelete = async function(webview, vscode, extensionPath, route, de
         pending.delete(webview);
     }
 };
+
+async function nameNewChat(provider, thread, prompt) {
+    if (thread.name?.trim()) return thread.name.trim();
+    const generated = await provider.threadMetadataGeneration.generateTitle({ prompt, cwd: thread.cwd })
+        .catch(() => null);
+    const name = generated?.title?.trim() || Array.from(prompt.trim().replace(/\s+/g, ' ')).slice(0, 60).join('').trimEnd();
+    const connection = provider.codexMcpConnection;
+    for (let attempt = 0; attempt < 2; attempt++) {
+        const read = await connection.request('thread/read', { threadId: thread.id, includeTurns: false });
+        if (read.error || read.result?.thread?.id !== thread.id) {
+            throw new Error(read.error?.message || 'Could not verify the current chat name.');
+        }
+        const existing = read.result.thread.name?.trim();
+        if (existing) return existing;
+        const saved = await connection.request('thread/name/set', { threadId: thread.id, name });
+        if (!saved.error && saved.result) return name;
+        const reason = saved.error?.message || 'Codex did not confirm the name.';
+        if (attempt || !/rollout.*is empty/i.test(reason)) throw new Error(reason);
+        await new Promise(resolve => setTimeout(resolve, 500));
+    }
+}
 
 exports.newChat = async function(webview, vscode, route, provider) {
     const match = /^\/project-history-new\/([A-Za-z0-9_-]+)$/.exec(route);
@@ -202,6 +295,11 @@ exports.newChat = async function(webview, vscode, route, provider) {
         includeChat(projects, project, chat);
         provider.navigateToRoute('/local/' + thread.id);
         await publish(webview, vscode, projects, project.root);
+        try {
+            chat.label = await nameNewChat(provider, thread, prompt);
+        } catch (error) {
+            void vscode.window.showWarningMessage('Chat created, but its name could not be saved. ' + error.message);
+        }
         await exports.populate(webview, vscode, provider.extensionUri.fsPath);
     } catch (error) {
         void vscode.window.showErrorMessage('Could not start a chat in ' + project.root + '. ' + error.message);

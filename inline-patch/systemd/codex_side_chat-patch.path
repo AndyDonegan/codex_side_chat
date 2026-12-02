@@ -1,5 +1,5 @@
 [Unit]
-Description=Watch for VS Code extension updates
+Description=Watch for VS Code extension updates for codex_side_chat
 
 [Path]
 PathChanged=%h/.vscode-server/extensions/extensions.json

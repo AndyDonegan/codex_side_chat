@@ -421,6 +421,10 @@
     const collapsed = new Set();
     const selected = new Set();
     const recentActivity = new Map();
+    const questionChanges = new Map();
+    const resetQuestions = new Set();
+    let chatStates = new Map();
+    let statusChanges;
     const visibleAges = [];
 
     function updateAges() {
@@ -468,56 +472,100 @@
             const popup = document.createElement('div');
             popup.className = 'history-row-menu';
             const colourKey = kind === 'project' ? project.root : id;
-            let picker;
-            if (colourKey) {
-                const override = colourOverride(kind, colourKey);
-                const label = kind === 'project' ? 'Folder colour' : 'Chat colour';
+            function openPicker(target, label, defaultLabel) {
+                const override = colourOverride(target, colourKey);
+                const titleColour = target === 'project-title';
+                const fallback = titleColour ? settingValue('name') : defaultColour(target);
+                const property = titleColour ? '--history-project-name-colour' : '--history-colour';
                 function setOverride(value) {
-                    const overrides = { ...colours[kind] };
+                    const overrides = { ...colours[target] };
                     if (value) overrides[colourKey] = value;
                     else delete overrides[colourKey];
-                    colours[kind] = overrides;
+                    colours[target] = overrides;
                     reset.disabled = !value;
-                    if (!value) picker.setSelected(defaultColour(kind));
+                    if (!value) picker.setSelected(fallback);
                     saveColours(true);
                 }
-                const selector = '[data-' + kind + '-colour-key="' + CSS.escape(colourKey) + '"]';
-                picker = colourPicker(label, override || defaultColour(kind), setOverride, kind === 'chat', selector, '--history-colour');
+                const selector = '[data-' + target + '-colour-key="' + CSS.escape(colourKey) + '"]';
+                const picker = colourPicker(label, override || fallback, setOverride, target === 'chat', selector, property);
                 const reset = document.createElement('button');
                 reset.type = 'button';
                 reset.className = 'history-reset-colour';
-                reset.textContent = kind === 'project' ? 'Reset to folder default' : 'Reset to chat default';
+                reset.textContent = 'Reset to ' + defaultLabel + ' default';
                 reset.disabled = !override;
                 reset.onclick = () => setOverride('');
                 picker.element.append(reset);
-                popup.append(picker.element);
+                for (const choice of popup.querySelectorAll('.history-row-colour-option')) choice.remove();
+                popup.prepend(picker.element);
+                placePicker(popup);
+                picker.focus();
             }
-            const action = document.createElement('a');
-            let target = kind + '/' + encodeURIComponent(id);
-            if (selected.size) {
+            if (kind === 'project') {
+                for (const [target, label, defaultLabel] of [
+                    ['project', 'Folder colour', 'folder'],
+                    ['project-title', 'Project title colour', 'title']
+                ]) {
+                    const choice = document.createElement('button');
+                    choice.type = 'button';
+                    choice.className = 'history-row-colour-option';
+                    choice.textContent = label;
+                    choice.onclick = () => openPicker(target, label, defaultLabel);
+                    popup.append(choice);
+                }
+            }
+            if (kind === 'project' && selected.size) {
+                const action = document.createElement('a');
                 action.textContent = 'Delete ' + selected.size + ' selected ' + (selected.size === 1 ? 'chat…' : 'chats…');
-                target = 'selected/' + [...selected].map(encodeURIComponent).join(',');
-            } else {
-                action.textContent = kind === 'chat' ? 'Delete chat…' : 'Delete all chats for this project…';
+                action.href = project.scheme + '://openai.chatgpt/project-history-delete/selected/' +
+                    [...selected].map(encodeURIComponent).join(',');
+                action.onclick = () => setTimeout(closeMenu, 0);
+                popup.append(action);
             }
-            action.href = project.scheme + '://openai.chatgpt/project-history-delete/' + target;
-            popup.append(action);
             document.body.append(popup);
             menu = popup;
             popup.style.left = Math.max(0, Math.min(event.clientX, innerWidth - popup.offsetWidth)) + 'px';
             popup.style.top = Math.max(0, Math.min(event.clientY, innerHeight - popup.offsetHeight)) + 'px';
-            if (picker) placePicker(popup);
-            (picker || action).focus();
-            action.onclick = () => setTimeout(closeMenu, 0);
+            if (kind === 'project') popup.querySelector('.history-row-colour-option').focus();
+            else if (colourKey) openPicker('chat', 'Chat colour', 'chat');
         });
     }
+
+    function chatActions(project, chat, disabled) {
+        const actions = document.createElement('div');
+        actions.className = 'history-row-actions';
+        const kind = chat ? 'chat' : 'project';
+        const id = encodeURIComponent((chat || project.chats[0]).id);
+        const target = chat ? 'chat ' + chat.label : 'all chats in ' + project.name;
+        for (const [action, label] of [['delete', 'Delete'], ['archive', 'Archive']]) {
+            const link = document.createElement('a');
+            link.className = 'history-row-action history-action-' + action;
+            link.title = label + ' ' + target;
+            link.setAttribute('aria-label', link.title);
+            if (disabled) {
+                link.setAttribute('role', 'link');
+                link.setAttribute('aria-disabled', 'true');
+            } else {
+                link.href = project.scheme + '://openai.chatgpt/project-history-' + action + '/' + kind + '/' + id;
+            }
+            actions.append(link);
+        }
+        return actions;
+    }
+
     function render(input, keepMenu = false) {
         source = input;
         const cutoff = Date.now() / 1000 - fadeSeconds;
         const projects = input.filter(project => project.chats.length).map(project => {
-            const chats = project.chats.map(chat => ({
-                ...chat, activityAt: Math.max(chat.activityAt || 0, recentActivity.get(chat.id) || 0)
-            })).sort((a, b) => b.activityAt - a.activityAt);
+            const chats = project.chats.map(chat => {
+                const questions = new Set(resetQuestions.has(chat.id) ? [] : chat.questionIds);
+                for (const [id, pending] of questionChanges.get(chat.id) || []) {
+                    if (pending) questions.add(id);
+                    else questions.delete(id);
+                }
+                const liveState = chatStates.get(chat.id);
+                return { ...chat, state: liveState && questions.size ? 'waiting' : liveState,
+                    activityAt: Math.max(chat.activityAt || 0, recentActivity.get(chat.id) || 0) };
+            }).sort((a, b) => b.activityAt - a.activityAt);
             return { ...project, chats, visibleChats: older.checked ? chats : chats.filter(chat => chat.activityAt >= cutoff) };
         });
         const key = project => project.root || '';
@@ -529,7 +577,7 @@
             return b.chats[0].activityAt - a.chats[0].activityAt || a.name.localeCompare(b.name);
         });
         if (!keepMenu) closeMenu();
-        const available = new Set(projects.flatMap(project => project.visibleChats.map(chat => chat.id)));
+        const available = new Set(projects.flatMap(project => project.visibleChats.filter(chat => !chat.state).map(chat => chat.id)));
         for (const id of selected) if (!available.has(id)) selected.delete(id);
         visibleAges.length = 0;
         list.replaceChildren();
@@ -541,6 +589,11 @@
             const name = document.createElement('span');
             name.className = 'history-project-name';
             name.textContent = project.name;
+            if (project.root) {
+                name.dataset.projectTitleColourKey = project.root;
+                const titleColour = colourOverride('project-title', project.root);
+                if (titleColour) name.style.setProperty('--history-project-name-colour', colourValue(titleColour));
+            }
             const description = document.createElement('small');
             description.textContent = project.description || '';
             heading.append(name, description);
@@ -560,17 +613,20 @@
                 else collapsed.add(project.root);
                 showRows(!collapsed.has(project.root));
             };
-            if (project.root && project.chats.length) attachRowMenu(heading, project, 'project', project.chats[0].id);
+            if (project.root) attachRowMenu(heading, project, 'project');
             const projectBar = document.createElement('div');
             projectBar.className = 'history-project-bar';
             projectBar.append(heading);
             if (project.root) {
+                const projectChatId = project.chats[0].id;
+                projectBar.append(chatActions(project, null,
+                    project.chats.some(chat => chat.state)));
                 const add = document.createElement('a');
                 add.className = 'history-new-chat';
                 add.textContent = '+';
                 add.title = 'New chat in ' + project.root;
                 add.setAttribute('aria-label', add.title);
-                add.href = project.scheme + '://openai.chatgpt/project-history-new/' + encodeURIComponent(project.chats[0].id);
+                add.href = project.scheme + '://openai.chatgpt/project-history-new/' + encodeURIComponent(projectChatId);
                 projectBar.append(add);
             }
             if (sort.value === 'custom') {
@@ -607,14 +663,26 @@
                 link.title = [chat.label, chat.cwd].filter(Boolean).join('\n');
                 const row = document.createElement('div');
                 row.className = 'history-chat-row';
-                const tick = document.createElement('input');
-                tick.type = 'checkbox';
-                tick.checked = selected.has(chat.id);
-                tick.setAttribute('aria-label', 'Select ' + chat.label);
-                tick.onchange = () => {
-                    if (tick.checked) selected.add(chat.id);
-                    else selected.delete(chat.id);
-                };
+                const state = chat.state;
+                if (state) {
+                    const status = document.createElement('span');
+                    status.className = 'history-chat-status history-chat-' + state;
+                    status.title = state === 'waiting' ? 'Waiting for your input or approval' : 'Codex is processing this chat';
+                    status.setAttribute('role', 'img');
+                    status.setAttribute('aria-label', status.title);
+                    if (state === 'waiting') status.textContent = '?';
+                    row.append(status);
+                } else {
+                    const tick = document.createElement('input');
+                    tick.type = 'checkbox';
+                    tick.checked = selected.has(chat.id);
+                    tick.setAttribute('aria-label', 'Select ' + chat.label);
+                    tick.onchange = () => {
+                        if (tick.checked) selected.add(chat.id);
+                        else selected.delete(chat.id);
+                    };
+                    row.append(tick);
+                }
                 const chatOverride = colourOverride('chat', chat.id);
                 row.dataset.chatColourKey = chat.id;
                 if (!chatOverride) row.dataset.defaultColour = 'chat';
@@ -629,7 +697,7 @@
                     age.textContent = '(—)';
                     age.title = 'Last activity unavailable';
                 }
-                row.append(tick, link, age);
+                row.append(link, chatActions(project, chat, Boolean(state)), age);
                 rows.append(row);
             }
             if (project.visibleChats.length > 6) {
@@ -654,15 +722,73 @@
         if (activePicker) activePicker.setSelected(settingValue(activeTarget));
         render(source);
     });
+
+    function displayStatus(status) {
+        if (status?.type !== 'active') return;
+        return status.activeFlags?.some(flag => flag === 'waitingOnUserInput' || flag === 'waitingOnApproval') ?
+            'waiting' : 'working';
+    }
+
     window.addEventListener('message', event => {
         const message = event.data;
-        if (message?.type === 'mcp-notification' && message.hostId === 'local' && ['turn/started', 'turn/completed'].includes(message.method)) {
+        if (message?.type === 'local-project-history-question') {
+            const changes = questionChanges.get(message.id) || new Map();
+            if (message.reset) {
+                resetQuestions.add(message.id);
+                changes.clear();
+            }
+            for (const id of message.asked || []) changes.set(id, true);
+            for (const id of message.answered || []) changes.set(id, false);
+            questionChanges.set(message.id, changes);
+            if (source.some(project => project.chats.some(chat => chat.id === message.id))) render(source);
+            return;
+        }
+        if (message?.type === 'local-project-history-status-start') {
+            statusChanges = new Map();
+            return;
+        }
+        if (message?.type === 'local-project-history-status') {
+            if (statusChanges && message.statuses) {
+                chatStates = new Map(message.statuses.map(([id, status]) => [id, displayStatus(status)]));
+                // Keep notifications that arrived while the live snapshot was being read.
+                for (const [id, state] of statusChanges) {
+                    if (state) chatStates.set(id, state);
+                    else chatStates.delete(id);
+                }
+                if (source.length) render(source);
+            }
+            statusChanges = undefined;
+            return;
+        }
+        if (message?.hostId === 'local' && message.type === 'codex-app-server-fatal-error') {
+            statusChanges = undefined;
+            chatStates.clear();
+            if (source.length) render(source);
+            return;
+        }
+        if (message?.type === 'mcp-notification' && message.hostId === 'local') {
             const id = message.params?.threadId;
-            const turn = message.params?.turn;
-            const timestamp = Math.max(turn?.startedAt || 0, turn?.completedAt || 0);
-            if (timestamp && source.some(project => project.chats.some(chat => chat.id === id))) {
-                recentActivity.set(id, Math.max(timestamp, recentActivity.get(id) || 0));
-                render(source);
+            const listed = () => source.some(project => project.chats.some(chat => chat.id === id));
+            if (id && ['thread/status/changed', 'thread/closed', 'thread/archived', 'thread/deleted'].includes(message.method)) {
+                const state = displayStatus(message.params.status);
+                statusChanges?.set(id, state);
+                const changed = chatStates.get(id) !== state;
+                if (state) chatStates.set(id, state);
+                else chatStates.delete(id);
+                if (changed && listed()) render(source);
+            } else if (['turn/started', 'turn/completed'].includes(message.method)) {
+                resetQuestions.add(id);
+                questionChanges.delete(id);
+                if (message.method === 'turn/completed') {
+                    chatStates.delete(id);
+                    statusChanges?.set(id, undefined);
+                }
+                const turn = message.params?.turn;
+                const timestamp = Math.max(turn?.startedAt || 0, turn?.completedAt || 0);
+                if (listed()) {
+                    if (timestamp) recentActivity.set(id, Math.max(timestamp, recentActivity.get(id) || 0));
+                    render(source);
+                }
             }
             return;
         }

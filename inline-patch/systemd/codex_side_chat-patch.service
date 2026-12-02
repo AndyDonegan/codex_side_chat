@@ -1,0 +1,10 @@
+[Unit]
+Description=Apply codex_side_chat to a new Codex installation
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/share/fnm/aliases/default/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/python3 %h/projects/codex_side_chat/inline-patch/patch.py --auto
+
+[Install]
+WantedBy=default.target

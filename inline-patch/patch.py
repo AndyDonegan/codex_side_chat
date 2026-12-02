@@ -1,4 +1,4 @@
-"""Apply or restore the Linux x64 Codex inline history test patch."""
+"""Apply or restore the codex_side_chat patch for Linux x64."""
 import argparse
 import fcntl
 import json
@@ -34,6 +34,13 @@ bundle = extension / 'out/extension.js'
 backup = bundle.with_name('extension.js.before-project-history')
 
 
+def find_hook(text, pattern, name):
+    matches = list(re.finditer(pattern, text))
+    if len(matches) != 1:
+        raise SystemExit(f'{extension.name}: expected one {name} hook, found {len(matches)}')
+    return matches[0]
+
+
 def patch_bundle():
     if args.auto and backup.exists():
         print(f'Skipped {extension.name}: this installation has already been handled.')
@@ -41,18 +48,36 @@ def patch_bundle():
     original = (backup if backup.exists() else bundle).read_bytes()
     text = original.decode()
     ready = 'if(l.type==="ready"){if(r==="sidebar"){'
-    html = 't.html=await $$(this.extensionUri,t,this.webviewMetaTags(t)),s.start()'
-    for anchor in (ready, html):
-        if text.count(anchor) != 1:
-            raise SystemExit('Unrecognised extension layout')
-    text = text.replace(ready, ready + 'void require("./project-history/host.cjs").populate(t,yt,this.extensionUri.fsPath);')
+    usage = 'let c=Array.from(this.sidebarViews).find(d=>d.webview===t);'
+    find_hook(text, re.escape(ready + usage), 'sidebar ready')
+    if text.count(ready) != 1 or text.count(usage) != 1:
+        raise SystemExit(f'{extension.name}: ambiguous sidebar ready hook')
+    # Match the surrounding calls and capture the generated helper name.
+    html = find_hook(
+        text,
+        r't\.html=await ([$\w]+\(this\.extensionUri,t,this\.webviewMetaTags\(t\)\)),s\.start\(\)',
+        'webview HTML',
+    )
+    route = find_hook(
+        text,
+        r'this\.ideAppEntryLifecycle\.handleDeepLink\(t\.toString\(!0\)\),await [$\w]+\(\)'
+        r',this\.codexWebviewProvider\.navigateToRoute\(',
+        'URI handler',
+    ).group()
+    populate = 'void require("./project-history/host.cjs").populate(t,require("vscode"),this.extensionUri.fsPath);'
+    text = text.replace(ready, ready + populate)
     before = '<script type="module" crossorigin'
+    if not args.restore:
+        index = extension / 'webview/index.html'
+        if not index.is_file() or index.read_text().count(before) != 1:
+            raise SystemExit(f'{extension.name}: expected one webview script entry point')
     assets = '<link rel="stylesheet" href="./project-history/history-panel.css"><script defer src="./project-history/history-panel.js"></script>'
-    text = text.replace(html, 't.html=(await $$(this.extensionUri,t,this.webviewMetaTags(t))).replace(' + json.dumps(before) + ',r==="sidebar"?' + json.dumps(assets + before) + ':' + json.dumps(before) + '),s.start()')
+    html_with_assets = (
+        f't.html=(await {html[1]}).replace({json.dumps(before)},'
+        f'r==="sidebar"?{json.dumps(assets + before)}:{json.dumps(before)}),s.start()'
+    )
+    text = text.replace(html.group(), html_with_assets)
     previous = text.encode()
-    route = 'this.ideAppEntryLifecycle.handleDeepLink(t.toString(!0)),await ra()'
-    if text.count(route) != 1:
-        raise SystemExit('Unrecognised URI handler')
     refresh = 'if(r==="/project-history-refresh"){let p=this.codexWebviewProvider;if(p.sidebarView)await require("./project-history/host.cjs").populate(p.sidebarView.webview,require("vscode"),p.extensionUri.fsPath);return}'
     text = text.replace(route, refresh + route)
     before_delete = text.encode()
@@ -62,12 +87,20 @@ def patch_bundle():
     new_route = 'if(r.startsWith("/project-history-new/")){let p=this.codexWebviewProvider;if(p.sidebarView)await require("./project-history/host.cjs").newChat(p.sidebarView.webview,require("vscode"),r,p);return}'
     text = text.replace(route, new_route + route)
     before_usage = text.encode()
-    usage = 'let c=Array.from(this.sidebarViews).find(d=>d.webview===t);'
-    if text.count(usage) != 1:
-        raise SystemExit('Unrecognised sidebar ready handler')
-    text = text.replace(usage, usage + 'if(c)require("./project-history/host.cjs").watchUsage(c,this.codexMcpConnection);')
+    watch_usage = 'if(c)require("./project-history/host.cjs").watchUsage(c,this.codexMcpConnection);'
+    text = text.replace(usage, usage + watch_usage)
+    before_project_actions = text.encode()
+    chat_action_route = 'if(r.startsWith("/project-history-delete/")||r.startsWith("/project-history-archive/")){let p=this.codexWebviewProvider;if(p.sidebarView)await require("./project-history/host.cjs").confirmChatAction(p.sidebarView.webview,require("vscode"),p.extensionUri.fsPath,r,(method,params)=>p.codexMcpConnection.request(method,params));return}'
+    text = text.replace(delete_route, chat_action_route)
+    before_status = text.encode()
+    text = text.replace(watch_usage, watch_usage + 'if(c)require("./project-history/host.cjs").watchStatus(c,this.codexMcpConnection);')
     patched = text.encode()
-    if bundle.read_bytes() not in (original, previous, before_delete, before_new, before_usage, patched):
+    current = bundle.read_bytes()
+    # Recognise bundles written by the previous patchers for these builds.
+    for alias in ('yt', 'dt'):
+        old_populate = populate.replace('require("vscode")', alias)
+        current = current.replace(old_populate.encode(), populate.encode(), 1)
+    if current not in (original, previous, before_delete, before_new, before_usage, before_project_actions, before_status, patched):
         raise SystemExit('Bundle changed since patch creation')
     if args.restore and not backup.exists():
         raise SystemExit('Already original')
@@ -97,9 +130,9 @@ def patch_bundle():
         for dst in files.values():
             dst.unlink(missing_ok=True)
     if args.auto:
-        print(f'Installed inline history patch for {extension.name}.')
+        print(f'Installed codex_side_chat patch for {extension.name}.')
     else:
-        print('Restored original bundle.' if args.restore else 'Installed inline history test patch.')
+        print('Restored original bundle.' if args.restore else 'Installed codex_side_chat patch.')
 
 directory_fd = os.open(bundle.parent, os.O_RDONLY | os.O_DIRECTORY)
 try:
