@@ -4,7 +4,7 @@
 
 The history panel lives inside the Codex sidebar on Linux x64 VS Code Server. Use **◧** to toggle it, drag the divider to resize it and use **↻** to refresh. Left-click a project title to expand or collapse its chats. Select a chat to reopen it in Codex. Use **+** beside a project to start a chat with its first message in that project's root. The panel attempts to save a generated title, using a shortened first message if title generation fails.
 
-The panel lists locally indexed, unarchived Codex chats. Git subdirectories and linked worktrees are grouped by the main checkout when Git resolves it. For other absolute paths, grouping falls back to the containing workspace folder or the chat directory. Chat activity comes from the latest turn. The filter and sort controls offer a seven-day age filter and activity, alphabetical or custom project order.
+The panel lists locally indexed, unarchived Codex chats. When a chat started in the Codex window receives its first message, the host reads that thread on the live connection and adds it to the appropriate project. It briefly retries if the thread is still being saved. Git subdirectories and linked worktrees are grouped by the main checkout when Git resolves it. For other absolute paths, grouping falls back to the containing workspace folder or the chat directory. Chat activity comes from the latest turn. The filter and sort controls offer a seven-day age filter and activity, alphabetical or custom project order.
 
 ## Colours
 

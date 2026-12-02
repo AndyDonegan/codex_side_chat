@@ -1,22 +1,34 @@
 # codex_side_chat
 
-Browse your saved Codex conversations by project from a resizable history panel inside the official Codex pane in VS Code. Select a chat to reopen it where you already work, or use the **+** next to a project to start a chat in that folder.
+![KAPOW! codex_side_chat in a yellow comic-book burst](docs/images/kapow-banner.webp)
 
-This is an unofficial patch for the Codex extension on **Linux x64 VS Code Server**. It reads locally indexed, unarchived chats through the Codex App Server. The conversations stay in Codex.
+**That Codex chat you need? It’s right where you left it.** Find your chats by project, jump back in with a click, and start new work in the right folder. It all happens in a resizable panel inside the Codex sidebar.
 
-![Inline history panel with project groups, chat ages, sorting controls and an account usage footer](docs/images/project-history.png)
+An unofficial add-on for the **OpenAI Codex extension on Linux x64 VS Code Server**. It reads locally indexed, unarchived chats through Codex. Your conversations stay in Codex.
 
-*The screenshots show the project's panel rendered with fictional chats and sample usage figures.*
+[Install](#install) · [See the controls](#the-controls-at-a-glance) · [Automatic updates](#reapply-the-patch-automatically) · [Restore](#restore-the-original-codex-bundle)
 
-## What it adds
+[![Project history inside the Codex sidebar with grouped chats, sorting, chat ages and the usage footer](docs/images/project-history-sparkles.png)](docs/images/project-history.png)
 
-- **Project history.** Expand or collapse projects, reopen a chat, or start a new one in its folder. Git subfolders and linked worktrees are grouped with their main checkout when Git can resolve it.
-- **Sorting and filters.** Sort projects by last activity, alphabetically, or in a custom drag order. Chat ages reflect the last conversation turn. The activity dot fades over seven days, and you can hide chats older than seven days.
-- **Colours.** Set defaults for project folders, project names and chats. Right-click a project title to set its folder or title colour independently, or right-click a chat to set its colour. Each picker previews changes and can reset to its corresponding default.
-- **Chat actions and status.** Archive or delete chats from their rows or use the project controls for the whole group. Permanent deletion and project-wide archive ask for confirmation. A spinner marks a working chat, and **?** marks one waiting for input or approval.
-- **Usage footer.** See the remaining allowance and reset time for each window reported by Codex. The footer refreshes once a minute while the Codex pane is visible.
+*The screenshots show the panel with fictional chats and sample usage. Click either one for the original.*
 
-![Chat colour picker showing the selected hex value and the seven-day activity fade preview](docs/images/colour-settings.png)
+## The controls at a glance
+
+| What you can do | Where to find it |
+| --- | --- |
+| **Jump back into any project** | Click a project title to expand or collapse it, then click a chat to reopen it. Git subfolders and linked worktrees group under their main checkout when Git can resolve it. |
+| **Start a chat in the right folder** | Click the project’s **+**. The panel saves a generated title or uses the opening message if title generation fails. Chats started in the Codex window join the list after their first message. |
+| **Put recent work front and centre** | Use **≡** to sort projects by activity, name, or custom drag order. Hide chats older than seven days, or use **See all** to expand a long list. The activity dot fades with time since the last turn. |
+| **See who’s waiting on you** | A spinner means the chat is working. **?** means it’s waiting for input or approval. |
+| **Clear out finished work** | Archive or delete one chat or a whole project’s listed chats. Tick idle chats to delete a selection from the project’s right-click menu. Project archives and permanent deletes ask for confirmation. Active chats are protected. |
+| **Make room when you need it** | Click **◧** to show or hide history, drag the divider to resize it, or click **↻** to refresh. |
+| **Check your Codex allowance** | The footer shows the remaining allowance and reset time for each window Codex reports. It refreshes once a minute while the sidebar is visible. |
+
+## ✦ Give your projects some colour
+
+Set defaults for folder icons, project titles and chats under **⚙**. Right-click a project title to colour its icon or title independently, or right-click a chat to colour that row. Preview changes live, paste or copy a hex value, and reset any override to its default.
+
+[![Chat colour picker with a hue slider, a hex field and the seven-day activity fade preview](docs/images/colour-settings-sparkles.png)](docs/images/colour-settings.png)
 
 ## Install
 
@@ -34,7 +46,11 @@ Run these commands on the **Linux x64 host where VS Code Server runs**. For a re
 
 3. Run **Developer: Reload Window** from the VS Code Command Palette. Open Codex. Use the **◧** button to show or hide the history panel.
 
-The patch selects the highest installed Linux x64 Codex version that VS Code hasn't marked obsolete under `~/.vscode-server/extensions`. It saves a copy of that version's original JavaScript bundle. Apply, reapply, restore and automatic skip were verified on isolated copies of Codex builds `26.1120.50957`, `26.1123.91003` and `26.1123.92249`. The patcher identifies the webview renderer and deep-link handler by the calls around them, so changes to their generated helper names can pass the compatibility check. If a required hook is missing or ambiguous, the patcher stops before writing to the Codex bundle.
+The patcher selects the highest installed Linux x64 Codex build that VS Code still considers current under `~/.vscode-server/extensions` and backs up its original bundle. It stops before writing if a required hook is missing or ambiguous.
+
+**Verified builds** · `26.1120.50957` · `26.1123.91003` · `26.1123.92249`
+
+Apply, reapply, restore and automatic skip passed on isolated copies of those builds. Live VS Code checks are recorded in the [changelog](docs/CHANGELOG.md#unreleased).
 
 ## Reapply the patch automatically
 
@@ -74,4 +90,6 @@ The watcher respects a manual restore for that version. To turn off automatic pa
 systemctl --user disable --now codex_side_chat-patch.path codex_side_chat-patch.service
 ```
 
-See the [documentation index](docs/README.md) for the project reference, changelog and open work.
+If this puts a long-lost chat back at your fingertips, give the repo a **★**.
+
+See the [documentation index](docs/README.md) for the project reference, changelog and work queue.

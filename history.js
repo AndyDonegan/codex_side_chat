@@ -10,6 +10,7 @@ const { promisify } = require('node:util');
 
 const run = promisify(execFile);
 const codexExtensionId = 'openai.chatgpt';
+const historySources = ['cli', 'vscode', 'appServer'];
 const questionCache = new Map();
 const questionReplyTag = '<send_user_message_question_reply>';
 
@@ -159,7 +160,7 @@ async function listChats(executable) {
                 limit: 100,
                 sortKey: 'updated_at',
                 modelProviders: [],
-                sourceKinds: ['cli', 'vscode', 'appServer'],
+                sourceKinds: historySources,
                 useStateDbOnly: true
             });
             if (!Array.isArray(page?.data)) {
@@ -255,4 +256,6 @@ function validChatId(id) {
     return typeof id === 'string' && /^[A-Za-z0-9_-]+$/.test(id);
 }
 
-module.exports = { codexExtensionId, findCodex, listChats, groupChats, validChatId, questionUpdate, readPendingQuestions };
+module.exports = {
+    codexExtensionId, findCodex, listChats, groupChats, validChatId, questionUpdate, readPendingQuestions, historySources
+};

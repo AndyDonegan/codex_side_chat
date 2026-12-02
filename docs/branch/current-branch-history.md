@@ -9,4 +9,4 @@
 | Patch compatibility | Apply, reapply, restore and automatic skip verified on isolated copies of Codex `26.1120.50957`, `26.1123.91003` and `26.1123.92249`. |
 | Release identifier | No release tag has been recorded in this checkout. |
 
-See the [documentation index](../README.md) for the change history, source reference and open validation.
+See the [documentation index](../README.md) for the change history, source reference and work queue.

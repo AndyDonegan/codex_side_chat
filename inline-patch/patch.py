@@ -93,14 +93,18 @@ def patch_bundle():
     chat_action_route = 'if(r.startsWith("/project-history-delete/")||r.startsWith("/project-history-archive/")){let p=this.codexWebviewProvider;if(p.sidebarView)await require("./project-history/host.cjs").confirmChatAction(p.sidebarView.webview,require("vscode"),p.extensionUri.fsPath,r,(method,params)=>p.codexMcpConnection.request(method,params));return}'
     text = text.replace(delete_route, chat_action_route)
     before_status = text.encode()
-    text = text.replace(watch_usage, watch_usage + 'if(c)require("./project-history/host.cjs").watchStatus(c,this.codexMcpConnection);')
+    watch_status = 'if(c)require("./project-history/host.cjs").watchStatus(c,this.codexMcpConnection'
+    text = text.replace(watch_usage, watch_usage + watch_status + ');')
+    before_live_chats = text.encode()
+    text = text.replace(watch_status + ');', watch_status + ',require("vscode"));')
     patched = text.encode()
     current = bundle.read_bytes()
     # Recognise bundles written by the previous patchers for these builds.
     for alias in ('yt', 'dt'):
         old_populate = populate.replace('require("vscode")', alias)
         current = current.replace(old_populate.encode(), populate.encode(), 1)
-    if current not in (original, previous, before_delete, before_new, before_usage, before_project_actions, before_status, patched):
+    if current not in (original, previous, before_delete, before_new, before_usage, before_project_actions,
+                       before_status, before_live_chats, patched):
         raise SystemExit('Bundle changed since patch creation')
     if args.restore and not backup.exists():
         raise SystemExit('Already original')

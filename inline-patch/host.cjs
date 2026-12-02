@@ -1,4 +1,5 @@
 const path = require('node:path');
+const { setTimeout: delay } = require('node:timers/promises');
 const history = require('./history.cjs');
 
 const snapshots = new WeakMap();
@@ -85,24 +86,73 @@ async function readActiveStatuses(request, chatIds) {
     return statuses.filter(([, status]) => status.type === 'active');
 }
 
-exports.watchStatus = function(view, connection) {
+exports.watchStatus = function(view, connection, vscode) {
     if (statusViews.has(view)) return;
     statusViews.add(view);
     let disposed = false;
     let refreshing = false;
     let notification;
+    const lookups = new Map();
+    const webview = view.webview;
+    const hasChat = id => snapshots.get(webview)?.some(project => project.chats.some(chat => chat.id === id));
+
+    async function addStartedChat(id, turn, lookup) {
+        // The first turn can arrive before Codex can read the saved thread.
+        let thread;
+        for (const wait of [0, 250, 750]) {
+            if (wait) await delay(wait);
+            if (lookups.get(id) !== lookup || hasChat(id)) return;
+            const response = await connection.request('thread/read', { threadId: id, includeTurns: false })
+                .catch(() => null);
+            thread = response?.result?.thread;
+            if (thread?.id === id) break;
+        }
+        if (thread?.id !== id || thread.ephemeral || thread.parentThreadId || !history.historySources.includes(thread.source)) return;
+
+        const [project] = await panelProjects(vscode, [{
+            ...thread, activityAt: turn?.startedAt || Math.floor(Date.now() / 1000)
+        }]);
+        if (lookups.get(id) !== lookup || hasChat(id)) return;
+        const [chat] = project.chats;
+        if (lookup.label) chat.label = lookup.label;
+        await publishNewChat(webview, vscode, project, chat);
+    }
+
+    function handleNotification({ method, params }) {
+        const id = params?.threadId;
+        if (!history.validChatId(id)) return;
+        if (method === 'turn/started' && vscode && !lookups.has(id) && !hasChat(id)) {
+            const lookup = {};
+            lookups.set(id, lookup);
+            void addStartedChat(id, params.turn, lookup).catch(() => {}).finally(() => {
+                if (lookups.get(id) === lookup) lookups.delete(id);
+            });
+        } else if (method === 'thread/archived' || method === 'thread/deleted') {
+            lookups.delete(id);
+            awaitingIndex.get(webview)?.delete(id);
+        } else if (method === 'thread/name/updated' && vscode && params.threadName?.trim()) {
+            const label = params.threadName.trim().split(/\r?\n/, 1)[0];
+            const lookup = lookups.get(id);
+            if (lookup) lookup.label = label;
+            const chat = awaitingIndex.get(webview)?.get(id)?.chat;
+            if (chat && chat.label !== label) {
+                chat.label = label;
+                void publish(webview, vscode, snapshots.get(webview)).then(undefined, () => {});
+            }
+        } else if (method === 'item/completed') {
+            const update = history.questionUpdate(params.item);
+            if (update) void webview.postMessage({
+                type: 'local-project-history-question', id, ...update
+            }).then(undefined, () => {});
+        }
+    }
+
     const refresh = async () => {
         if (disposed || refreshing) return;
         refreshing = true;
         try {
             notification?.dispose();
-            notification = connection.registerInternalNotificationHandler(({ method, params }) => {
-                if (method !== 'item/completed' || !params?.threadId) return;
-                const update = history.questionUpdate(params.item);
-                if (update) void view.webview.postMessage({
-                    type: 'local-project-history-question', id: params.threadId, ...update
-                }).then(undefined, () => {});
-            });
+            notification = connection.registerInternalNotificationHandler(handleNotification);
             await view.webview.postMessage({ type: 'local-project-history-status-start' });
             const statuses = await readActiveStatuses((method, params) => connection.request(method, params))
                 .catch(() => null);
@@ -115,6 +165,7 @@ exports.watchStatus = function(view, connection) {
     const visibility = view.onDidChangeVisibility(() => { if (view.visible) update(); });
     view.onDidDispose(() => {
         disposed = true;
+        lookups.clear();
         notification?.dispose();
         visibility.dispose();
         statusViews.delete(view);
@@ -132,28 +183,41 @@ function includeChat(projects, project, chat) {
     }
 }
 
+function publishNewChat(webview, vscode, project, chat, revealProject) {
+    const additions = awaitingIndex.get(webview) || new Map();
+    // Keep the new row visible if an overlapping refresh reads a stale index.
+    additions.set(chat.id, { project, chat, expires: Date.now() + 60000 });
+    awaitingIndex.set(webview, additions);
+    const projects = snapshots.get(webview) || [];
+    includeChat(projects, project, chat);
+    return publish(webview, vscode, projects, revealProject);
+}
+
+async function panelProjects(vscode, chats) {
+    const folders = (vscode.workspace.workspaceFolders || []).map(folder => folder.uri.fsPath);
+    const groups = await history.groupChats(chats, folders);
+    return groups.map(group => ({
+        root: group.root,
+        description: group.current ? 'Current workspace' : group.root && path.dirname(group.root),
+        name: group.root ? path.basename(group.root) || group.root : 'Unknown project',
+        scheme: vscode.env.uriScheme,
+        chats: group.chats.map(chat => ({
+            id: chat.id,
+            activityAt: chat.activityAt || 0,
+            questionIds: chat.questionIds,
+            cwd: chat.cwd,
+            label: (chat.name?.trim() || chat.preview?.trim() || 'Untitled chat').split(/\r?\n/, 1)[0]
+        }))
+    }));
+}
+
 exports.populate = async function(webview, vscode, extensionPath) {
     const refresh = Symbol();
     latestRefresh.set(webview, refresh);
     try {
         const override = vscode.workspace.getConfiguration('chatgpt').inspect('cliExecutable')?.globalValue;
         const binary = history.findCodex(extensionPath, override);
-        const folders = (vscode.workspace.workspaceFolders || []).map(folder => folder.uri.fsPath);
-        const chats = await history.listChats(binary);
-        const groups = await history.groupChats(chats, folders);
-        const projects = groups.map(group => ({
-            root: group.root,
-            description: group.current ? 'Current workspace' : group.root && path.dirname(group.root),
-            name: group.root ? path.basename(group.root) || group.root : 'Unknown project',
-            scheme: vscode.env.uriScheme,
-            chats: group.chats.map(chat => ({
-                id: chat.id,
-                activityAt: chat.activityAt || 0,
-                questionIds: chat.questionIds,
-                cwd: chat.cwd,
-                label: (chat.name?.trim() || chat.preview?.trim() || 'Untitled chat').split(/\r?\n/, 1)[0]
-            }))
-        }));
+        const projects = await panelProjects(vscode, await history.listChats(binary));
         if (latestRefresh.get(webview) !== refresh) return;
         const additions = awaitingIndex.get(webview);
         if (additions?.size) {
@@ -287,14 +351,8 @@ exports.newChat = async function(webview, vscode, route, provider) {
             id: thread.id, cwd: thread.cwd, activityAt: turn.result.turn.startedAt || Math.floor(Date.now() / 1000),
             label: (thread.name?.trim() || prompt.trim()).split(/\r?\n/, 1)[0]
         };
-        const additions = awaitingIndex.get(webview) || new Map();
-        // Bridge a temporarily stale index. Expiry lets an external deletion win on later refreshes.
-        additions.set(chat.id, { project, chat, expires: Date.now() + 60000 });
-        awaitingIndex.set(webview, additions);
-        const projects = snapshots.get(webview) || [];
-        includeChat(projects, project, chat);
         provider.navigateToRoute('/local/' + thread.id);
-        await publish(webview, vscode, projects, project.root);
+        await publishNewChat(webview, vscode, project, chat, project.root);
         try {
             chat.label = await nameNewChat(provider, thread, prompt);
         } catch (error) {
