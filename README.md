@@ -23,7 +23,7 @@ An unofficial add-on for the **OpenAI Codex extension in VS Code**. It reads loc
 | **Jump back into any project** | Click a project title to expand or collapse it, then click a chat to reopen it. Git subfolders and linked worktrees group under their main checkout when Git can resolve it. |
 | **Start a chat in the right folder** | Click the project’s **+**. The panel saves a generated title or uses the opening message if title generation fails. Chats started in the Codex window join the list after their first message. |
 | **Put recent work front and centre** | Use **≡** to sort projects by activity, name, or custom drag order. Hide chats older than seven days, or use **See all** to expand a long list. The activity dot fades with time since the last turn. |
-| **See who’s waiting on you** | A spinner means the chat is working. **?** means it’s waiting for input or approval. |
+| **See who’s waiting on you** | A spinner appears when a turn starts. **?** means the chat is waiting for input or approval. |
 | **Clear out finished work** | Archive or delete one chat or a whole project’s listed chats. Tick idle chats to delete a selection from the project’s right-click menu. Project archives and permanent deletes ask for confirmation. Active chats are protected. |
 | **Make room when you need it** | Click **◧** to show or hide history, drag the divider to resize it, or click **↻** to refresh. |
 | **Check your Codex allowance** | The footer shows the remaining allowance and reset time for each window Codex reports. It refreshes once a minute while the sidebar is visible. |

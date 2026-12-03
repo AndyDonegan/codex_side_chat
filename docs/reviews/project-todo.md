@@ -2,6 +2,7 @@
 
 Track open actions and validation here. Record completed outcomes in the [changelog](../CHANGELOG.md).
 
+- **HISTORY-004** Verify the working spinner and a structured question in live VS Code on Codex `26.1123.101703` after applying the updated panel.
 - **INSTALL-001** Verify native Windows install and restore from the [preview guide](../../install/windows/README.md), including a custom folder with spaces.
 - **INSTALL-002** Verify native macOS install and restore from the [preview guide](../../install/macos/README.md) on Apple Silicon and Intel.
 - **INSTALL-003** Verify native Linux Desktop install and restore from the [preview guide](../../install/linux-desktop/README.md).

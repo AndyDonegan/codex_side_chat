@@ -4,6 +4,7 @@ Record the current change set under **Unreleased**. At the next substantive comm
 
 ## Unreleased
 
+- Start the working spinner from Codex's turn-start event if the active status has yet to arrive. An isolated event fixture verified the spinner, waiting precedence and turn completion. Apply, automatic skip and byte-for-byte restore passed on an isolated copy of `26.1123.101703`.
 - Add optional desktop automatic reapply with Windows Task Scheduler, a macOS LaunchAgent and a Linux Desktop systemd user watcher. The guides cover setup, logs and removal.
 - Explicitly mark the three desktop install, restore and automatic reapply guides as untested on their target platforms and invite feedback on GitHub.
 - Verify on isolated Codex copies that the scheduled command applies a new build, skips a manually restored build and picks up the next version. Check generated systemd units with `systemd-analyze verify`, parse the Windows task XML and macOS plist, and exercise scheduler commands with mocked backends. Live desktop scheduler and Codex update checks remain open.

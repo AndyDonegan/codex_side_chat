@@ -776,12 +776,16 @@
                 if (state) chatStates.set(id, state);
                 else chatStates.delete(id);
                 if (changed && listed()) render(source);
-            } else if (['turn/started', 'turn/completed'].includes(message.method)) {
+            } else if (id && ['turn/started', 'turn/completed'].includes(message.method)) {
                 resetQuestions.add(id);
                 questionChanges.delete(id);
                 if (message.method === 'turn/completed') {
                     chatStates.delete(id);
                     statusChanges?.set(id, undefined);
+                } else if (!chatStates.has(id)) {
+                    // A turn can reach this view before its separate status notification.
+                    chatStates.set(id, 'working');
+                    statusChanges?.set(id, 'working');
                 }
                 const turn = message.params?.turn;
                 const timestamp = Math.max(turn?.startedAt || 0, turn?.completedAt || 0);

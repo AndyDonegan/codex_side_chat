@@ -12,7 +12,7 @@ The settings menu controls the global folder icon, project name and chat colours
 
 ## Status and chat actions
 
-An idle chat has a selection checkbox. A working chat shows a spinner, and a chat awaiting input or approval shows **?**. The host reads loaded thread status from the live Codex connection and supplements waiting status with question events and pending-question information read from local session logs.
+An idle chat has a selection checkbox. A working chat shows a spinner as soon as the panel receives a turn-start event or an active thread status. A chat awaiting structured input or approval shows **?**. The host reads loaded thread status from the live Codex connection and supplements waiting status with question events and pending-question information read from local session logs.
 
 Chat rows provide archive and delete controls. Project controls apply to all listed chats in the group, including those hidden by the age filter. Project-wide archives and permanent deletions require confirmation. A single-chat archive applies immediately. To delete selected idle chats, select them and use the selected-chats action in a project's right-click menu. Active chats disable their actions and group-wide actions that would include them. Before executing a request the host checks again for active chats among the targets.
 
